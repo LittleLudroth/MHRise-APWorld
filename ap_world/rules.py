@@ -36,6 +36,7 @@ from .items import (
     MR_TIER_URGENT_QUEST_NOS,
     MID_URGENT_QUEST_NOS,
     TBA_QUEST_NUMBER,
+    EQUIPMENT_PACK_NAME,
     license_item_name,
     unlock_item_name,
 )
@@ -136,10 +137,14 @@ def _set_rules_questrando(world: MHRiseWorld) -> None:
         unlock_v5 = world.get_entrance(VILLAGE_ENTRANCES[2])
 
         # set the rule to reach 3, 4, and 5 star quests equal to the requirements
-        # for the urgent quests that unlock that tier
+        # for the urgent quests that unlock that tier + the expected number of gear packs
         world.set_rule(unlock_v3, urgent_rules_by_id[TIER_URGENT_QUEST_NOS[QuestLevel.QL3]])
-        world.set_rule(unlock_v4, urgent_rules_by_id[TIER_URGENT_QUEST_NOS[QuestLevel.QL4]])
-        world.set_rule(unlock_v5, urgent_rules_by_id[TIER_URGENT_QUEST_NOS[QuestLevel.QL5]])
+        world.set_rule(unlock_v4, 
+                       And(urgent_rules_by_id[TIER_URGENT_QUEST_NOS[QuestLevel.QL4]], 
+                           Has(EQUIPMENT_PACK_NAME, 2)))
+        world.set_rule(unlock_v5, 
+                       And(urgent_rules_by_id[TIER_URGENT_QUEST_NOS[QuestLevel.QL5]], 
+                           Has(EQUIPMENT_PACK_NAME, 4)))
 
         # for quests not in urgent_rules, set their rule to require their own item
         for quest in world.quest_pool:
@@ -159,12 +164,25 @@ def _set_rules_questrando(world: MHRiseWorld) -> None:
         unlock_h7 = world.get_entrance(HUB_ENTRANCES[5])
 
         # Set the entrance rules equal to the urgent quest requirements for each tier
-        world.set_rule(unlock_h2, urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL2]])
-        world.set_rule(unlock_h3, urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL3]])
-        world.set_rule(unlock_h4, urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL4]])
-        world.set_rule(unlock_h5, urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL5]])
-        world.set_rule(unlock_h6, urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL6]])
-        world.set_rule(unlock_h7, urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL7]])
+        # + the expected number of gear packs
+        world.set_rule(unlock_h2, 
+                       And(urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL2]], 
+                           Has(EQUIPMENT_PACK_NAME, 2)))
+        world.set_rule(unlock_h3, 
+                       And(urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL3]], 
+                           Has(EQUIPMENT_PACK_NAME, 4)))
+        world.set_rule(unlock_h4, 
+                       And(urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL4]], 
+                           Has(EQUIPMENT_PACK_NAME, 6)))
+        world.set_rule(unlock_h5, 
+                       And(urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL5]], 
+                           Has(EQUIPMENT_PACK_NAME, 8)))
+        world.set_rule(unlock_h6, 
+                       And(urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL6]], 
+                           Has(EQUIPMENT_PACK_NAME, 10)))
+        world.set_rule(unlock_h7, 
+                       And(urgent_rules_by_id[HUB_TIER_URGENT_QUEST_NOS[QuestLevel.QL7]], 
+                           Has(EQUIPMENT_PACK_NAME, 12)))
 
         # If sunbreak is enabled, handle its regions too
         if world.options.quest_rando_pool.value == QuestRandoPool.option_quest_rando_sunbreak:
@@ -175,12 +193,24 @@ def _set_rules_questrando(world: MHRiseWorld) -> None:
             unlock_m5 = world.get_entrance(MASTER_ENTRANCES[4])
             unlock_m6 = world.get_entrance(MASTER_ENTRANCES[5])
 
-            world.set_rule(unlock_m1, urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL1]])
-            world.set_rule(unlock_m2, urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL2]])
-            world.set_rule(unlock_m3, urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL3]])
-            world.set_rule(unlock_m4, urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL4]])
-            world.set_rule(unlock_m5, urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL5]])
-            world.set_rule(unlock_m6, urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL6]])
+            world.set_rule(unlock_m1, 
+                           And(urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL1]], 
+                               Has(EQUIPMENT_PACK_NAME, 14)))
+            world.set_rule(unlock_m2, 
+                           And(urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL2]], 
+                               Has(EQUIPMENT_PACK_NAME, 16)))
+            world.set_rule(unlock_m3, 
+                           And(urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL3]], 
+                               Has(EQUIPMENT_PACK_NAME, 18)))
+            world.set_rule(unlock_m4, 
+                           And(urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL4]], 
+                               Has(EQUIPMENT_PACK_NAME, 20)))
+            world.set_rule(unlock_m5, 
+                           And(urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL5]], 
+                               Has(EQUIPMENT_PACK_NAME, 22)))
+            world.set_rule(unlock_m6, 
+                           And(urgent_rules_by_id[MR_TIER_URGENT_QUEST_NOS[QuestLevel.QL6]], 
+                               Has(EQUIPMENT_PACK_NAME, 24)))
 
         # For mid urgents, grab the unlock condition from urgent_rules
         # For other quests, add own item rule and check if they are unlocked
