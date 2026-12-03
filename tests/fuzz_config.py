@@ -41,7 +41,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "monster_count": 15,
     "deathlink": False,
     "trap_chance": 0,
-    "genderlocked_armor_sets": "both"
+    "genderlocked_armor_sets": "disable_gender_exclusive_armor"
 }
 
 QUEST_RANDO_CONFIG: dict[str, Any] = {
@@ -92,7 +92,8 @@ def random_config(rng: random.Random) -> dict[str, Any]:
                 flag = True
                 break
         if not flag:
-            excluded_monsters.remove(elder_dragons[0])
+            # I choose specifically Rajang to ensure that the elder dragon is valid for no sunbreak
+            excluded_monsters.remove("Rajang")
     else:
         excluded_monsters = []
 

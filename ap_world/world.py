@@ -562,7 +562,11 @@ class MHRiseWorld(World):
             logging.info(f"Starting weapon is {self.starting_weapon["name"]}")
 
         # Generate the random equipment pack contents
-
+        # initialize the lists of pack contents
+        self.equipment_pack_weapons = []
+        self.equipment_pack_armor = []
+        self.equipment_pack_other = []
+        
         # Restrict weapons included in pack to weapons in weapon pool if 
         # there is a weapon pool
         if bool(self.options.include_weapons.value):
@@ -861,13 +865,13 @@ class MHRiseWorld(World):
 
                 # filter by sex requirements
                 if self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_enable_female_only_armor:
-                    armors = filter(lambda a: a["sex_type"] == SexType.Both
-                                     or a["sex_type"] == SexType.FemaleOnly, armors)
+                    armors = list(filter(lambda a: a["sex_type"] == SexType.Both
+                                     or a["sex_type"] == SexType.FemaleOnly, armors))
                 elif self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_enable_male_only_armor:
-                    armors = filter(lambda a: a["sex_type"] == SexType.Both
-                                     or a["sex_type"] == SexType.MaleOnly, armors)
+                    armors = list(filter(lambda a: a["sex_type"] == SexType.Both
+                                     or a["sex_type"] == SexType.MaleOnly, armors))
                 else:
-                    armors = filter(lambda a: a["sex_type"] == SexType.Both, armors)
+                    armors = list(filter(lambda a: a["sex_type"] == SexType.Both, armors))
 
                 # Split by armor slot and return
                 output = {}
