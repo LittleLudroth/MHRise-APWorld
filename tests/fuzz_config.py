@@ -41,6 +41,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "monster_count": 15,
     "deathlink": False,
     "trap_chance": 0,
+    "genderlocked_armor_sets": "both"
 }
 
 QUEST_RANDO_CONFIG: dict[str, Any] = {
@@ -100,6 +101,9 @@ def random_config(rng: random.Random) -> dict[str, Any]:
     else:
         trap_chance = 0
 
+    genderlock_armor = rng.choice(["disable_gender_exclusive_armor", "enable_male_only_armor", "enable_female_only_armor"])
+
+
     return {
         "mode": mode,
         "quest_rando_pool": quest_rando_pool,
@@ -115,7 +119,8 @@ def random_config(rng: random.Random) -> dict[str, Any]:
         "excluded_monsters": excluded_monsters,
         "monster_count": rng.randint(3, 72),
         "deathlink": rng.random() < 0.5,
-        "trap_chance": 0
+        "trap_chance": 0,
+        "genderlocked_armor_sets": genderlock_armor
     }
 
 

@@ -245,14 +245,14 @@ class TrapChance(Range):
 class GenderlockedArmorSets(Choice):
     """
     QuestRando Only: select a specific character gender to enable gender specific armor sets
-    in randomized Progressive Equipment packs. Selecting 'both' will only allow armor sets
+    in randomized Progressive Equipment packs. Selecting 'disable_gender_exclusive_armor' will only allow armor sets
     that can be used by both genders.
     """
     display_name = "Genderlocked Armor Sets"
-    option_both = 0
-    option_male_only = 1
-    option_female_only = 2
-    option_either = 0
+    option_disable_gender_exclusive_armor = 0
+    option_enable_male_only_armor = 1
+    option_enable_female_only_armor = 2
+    default = 0
     
   
 @dataclass

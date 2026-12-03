@@ -860,10 +860,10 @@ class MHRiseWorld(World):
                 armors = [a for a in ARMOR_DATA if a["rarity"] == rarity]
 
                 # filter by sex requirements
-                if self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_female_only:
+                if self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_enable_female_only_armor:
                     armors = filter(lambda a: a["sex_type"] == SexType.Both
                                      or a["sex_type"] == SexType.FemaleOnly, armors)
-                elif self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_male_only:
+                elif self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_enable_male_only_armor:
                     armors = filter(lambda a: a["sex_type"] == SexType.Both
                                      or a["sex_type"] == SexType.MaleOnly, armors)
                 else:
