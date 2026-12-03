@@ -562,184 +562,47 @@ class MHRiseWorld(World):
             logging.info(f"Starting weapon is {self.starting_weapon["name"]}")
 
         # Generate the random equipment pack contents
+
+        # Restrict weapons included in pack to weapons in weapon pool if 
+        # there is a weapon pool
+        if bool(self.options.include_weapons.value):
+            weapon_types = set([w for w in list(WeaponType) if w in self.weapon_pool])
+        else:
+            weapon_types = set(WeaponType)
+            weapon_types.remove(WeaponType.Kinsect) # kinsects unlock for purchase, don't need to provide
+
+        # Generate starting equipment package
+        self._generate_equipment_pack_for_tier(Rarity.Ra1, weapon_types)
+
+        # Set the available gear rarity depending on what quest pool the player selected
         if self.options.quest_rando_pool.value == QuestRandoPool.option_quest_rando_village:
-            # Restrict weapons included in pack to weapons in weapon pool if 
-            # there is a weapon pool
-            if bool(self.options.include_weapons.value):
-                weapon_types = set([w for w in list(WeaponType) if w in self.weapon_pool])
-            else:
-                weapon_types = set(WeaponType)
-                weapon_types.remove(WeaponType.Kinsect) # kinsects unlock for purchase, don't need to provide
+            rarity_pool = [Rarity.Ra2, Rarity.Ra3]
+        elif self.options.quest_rando_pool.value == QuestRandoPool.option_quest_rando_hub:
+            rarity_pool = [Rarity.Ra2, Rarity.Ra3, Rarity.Ra4, Rarity.Ra5, Rarity.Ra6, Rarity.Ra7]
+        else:
+            rarity_pool = [Rarity.Ra2, Rarity.Ra3, Rarity.Ra4, Rarity.Ra5,
+                            Rarity.Ra6, Rarity.Ra7, Rarity.Ra8, Rarity.Ra9, Rarity.Ra10]
+            
+        # NOTE: Ra7 lacks sleep and para weapons, Ra9 lacks sleep weapons
+        for rare in rarity_pool:
+            self._generate_equipment_pack_for_tier(rare, weapon_types)
 
-            # Define a filter function that gathers all valid armor of a rarity
-            # and returns a dict with 5 entries, one for each armor slot
-            def _filter_armor(rarity):
-                # filter by rarity
-                armors = [a for a in ARMOR_DATA if a["rarity"] == rarity]
-
-                # filter by sex requirements
-                if self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_female_only:
-                    armors = filter(lambda a: a["sex_type"] == SexType.Both
-                                     or a["sex_type"] == SexType.FemaleOnly, armors)
-                elif self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_male_only:
-                    armors = filter(lambda a: a["sex_type"] == SexType.Both
-                                     or a["sex_type"] == SexType.MaleOnly, armors)
-                else:
-                    armors = filter(lambda a: a["sex_type"] == SexType.Both, armors)
-
-                # Split by armor slot and return
-                output = {}
-                for slot in list(ArmorSlot):
-                    slot_armors = [a for a in armors if a["armor_slot"] == slot]
-                    output[slot] = slot_armors
-                
-                return output
-
-            # define a filter function that gathers all valid weapons of a rarity
-            # and returns a dict with an entry for each weapon type
-            def _filter_weapons(rarity):
-                # filter by rarity
-                weapons = [w for w in WEAPON_DATA if w["rarity"] == rarity]
-
-                # split by available weapon types and return
-                output = {}
-                for wt in weapon_types:
-                    slot_weapons = [w for w in weapons if w["weapon_type"] == wt]
-                    output[wt] = slot_weapons
-                return output
-
-            # define a function that returns a list of decoration material ids for
-            # a given rarity. The client will add 5 of each material for each pack.
-            def _get_decos(rarity):
-                if rarity < Rarity.Ra4: # no decos in low rank
-                    return []
-                if rarity < Rarity.Ra6: # aquaglow starts in 4*
-                    return [DECORATION_JEWELS["Aquaglow Jewel"]]
-                if rarity < Rarity.Ra7: # Bloodrun starts in 6*
-                    return [DECORATION_JEWELS["Aquaglow Jewel"], DECORATION_JEWELS["Bloodrun Jewel"]]
-                if rarity < Rarity.Ra9: # Lazurite starts with 7*
-                    return [DECORATION_JEWELS["Aquaglow Jewel"], DECORATION_JEWELS["Bloodrun Jewel"],
-                            DECORATION_JEWELS["Lazurite Jewel"]]
-                else: # Soverign starts in MR 5*, Anomaly is postgame only
-                    return [DECORATION_JEWELS["Aquaglow Jewel"], DECORATION_JEWELS["Bloodrun Jewel"],
-                            DECORATION_JEWELS["Lazurite Jewel"], DECORATION_JEWELS["Sovereign Jewel"]]
-
-            # Generate a starting equip set of Ra1 gear
-            # This special set includes 3 of each weapon type and 3 armor sets
-            # Due to limited variety, it doesn't care about repeated weapon elements
-            for rare in [Rarity.Ra1]:
-                available_armor = _filter_armor(rare)
-                available_weapons = _filter_weapons(rare)
-                selected_weapons = []
-                selected_armor = []
-
-                for wt in weapon_types:
-                    selected_weapons += [w["weapon_id"] for w in self.random.sample(available_weapons[wt], 3)]
-
-                for slot in ArmorSlot:
-                    selected_armor += [a["armor_id"] for a in self.random.sample(available_armor[slot], 3)]
-
-                self.equipment_pack_weapons.append(selected_weapons)
-                self.equipment_pack_armor.append(selected_armor)
-                self.equipment_pack_other.append(_get_decos(rare))
-
-            if self.options.quest_rando_pool.value == QuestRandoPool.option_quest_rando_village:
-                rarity_pool = [Rarity.Ra2, Rarity.Ra3]
-            else:
-                rarity_pool = [Rarity.Ra2, Rarity.Ra3, Rarity.Ra4, Rarity.Ra5, Rarity.Ra6, Rarity.Ra7]
-
-            # TODO: Refactor loop as function to reduce code duplication
-            # generate two packs each of base game rarities depending on pool
-            # NOTE: Ra7 lacks sleep and para weapons
-            for rare in rarity_pool:
-                # Gather candidate weapons and armor
-                available_armor = _filter_armor(rare)
-                available_weapons = _filter_weapons(rare)
-
-                # Select 6 target weapon elements for the tier
-                available_elements = self.random.sample(list(ElementType), 6)
-
-                # prepare lists for each packs weapons and armor
-                pack_one_weapons = []
-                pack_two_weapons = []
-                pack_one_armor = []
-                pack_two_armor = []
-
-                # For each relevant weapon type, select one weapon of each target element
-                # Split the 6 weapons across packs 1 and 2
-                for wt in weapon_types:
-                    selected_weapons = []
-                    for elem in available_elements:
-                        weapons_with_elem = [w["weapon_id"] for w in available_weapons[wt] if w["element_type"] == elem]
-
-                        # Fallback that handles cases where a weapon element doesn't exist in a rarity
-                        # In these cases, pick a random weapon of any element
-                        # This can, in rare cases, result in a duplicate.
-                        # I think that's funny, so it stays for now
-                        if not weapons_with_elem:
-                            selected_weapons.append(self.random.choice([w["weapon_id"] for w in available_weapons[wt]]))
-                        else:
-                            selected_weapons.append(self.random.choice(weapons_with_elem))
-
-                    pack_one_weapons += selected_weapons[:3]
-                    pack_two_weapons += selected_weapons[3:]
-
-                # Select 6 armor pieces for each slot, split across both packs
-                for slot in ArmorSlot:
-                    selected_armor = [a["armor_id"] for a in self.random.sample(available_armor[slot], 6)]
-                    pack_one_armor += selected_armor[:3]
-                    pack_two_armor += selected_armor[3:]
-
-                # Add pack contents to list of packs
-                self.equipment_pack_weapons.append(pack_one_weapons)
-                self.equipment_pack_weapons.append(pack_two_weapons)
-                self.equipment_pack_armor.append(pack_one_armor)
-                self.equipment_pack_armor.append(pack_two_armor)
-                self.equipment_pack_other.append(_get_decos(rare))
-                self.equipment_pack_other.append(_get_decos(rare))
-                
-            if self.options.quest_rando_pool.value == QuestRandoPool.option_quest_rando_sunbreak:
-                # Generate 4 packs each of Ra8 - Ra10 gear
-                # NOTE: Ra9 lacks sleep weapons
-                for rare in [Rarity.Ra8, Rarity.Ra9, Rarity.Ra10]:
-                    # Gather candidate weapons and armor
-                    available_armor = _filter_armor(rare)
-                    available_weapons = _filter_weapons(rare)
-    
-                    # Select 2 repeat weapon elements for the tier
-                    repeat_elements = self.random.sample(list(ElementType), 2)
-    
-                    # prepare a list of pack contents
-                    pack_weapons = []
-                    pack_armor = []
-    
-                    # For each relevant weapon type, select one weapon of each target element
-                    # Split the 12 weapons across 4 packs
-                    for wt in weapon_types:
-                        selected_weapons = []
-                        for elem in list(ElementType) + repeat_elements: # Also has dupe possibility, still don't care
-                            weapons_with_elem = [w["weapon_id"] for w in available_weapons[wt] if w["element_type"] == elem]
-    
-                            # Fallback that handles cases where a weapon element doesn't exist in a rarity
-                            # In these cases, pick a random weapon of any element
-                            # This can, in rare cases, result in a duplicate.
-                            # I think that's funny, so it stays for now
-                            if not weapons_with_elem:
-                                selected_weapons.append(self.random.choice([w["weapon_id"] for w in available_weapons[wt]]))
-                            else:
-                                selected_weapons.append(self.random.choice(weapons_with_elem))
-    
-                        pack_weapons += [selected_weapons[:3], selected_weapons[3:6], selected_weapons[6:9], selected_weapons[9:]]
-    
-                    # Select 6 armor pieces for each slot, split across both packs
-                    for slot in ArmorSlot:
-                        selected_armor = [a["armor_id"] for a in self.random.sample(available_armor[slot], 12)]
-                        pack_armor += [selected_armor[:3], selected_armor[3:6], selected_armor[6:9], selected_armor[9:]]
-    
-                    # Add pack contents to list of packs
-                    self.equipment_pack_weapons += pack_weapons
-                    self.equipment_pack_armor += pack_armor
-                    self.equipment_pack_other += [_get_decos(rare)] * 4
+        # Sanity check: confirm that village has 5 packs, hub has 13 packs, and sunbreak has 25 packs
+        if self.options.quest_rando_pool.value == QuestRandoPool.option_quest_rando_village:
+            assert len(self.equipment_pack_weapons) == 5,\
+                        f"Expected 5 weapon packs, actually {len(self.equipment_pack_weapons)}"
+            assert len(self.equipment_pack_armor) == 5,\
+                        f"Expected 5 armor packs, actually {len(self.equipment_pack_armor)}"
+        elif self.options.quest_rando_pool.value == QuestRandoPool.option_quest_rando_hub:
+            assert len(self.equipment_pack_weapons) == 13,\
+                        f"Expected 13 weapon packs, actually {len(self.equipment_pack_weapons)}"
+            assert len(self.equipment_pack_armor) == 13,\
+                        f"Expected 13 armor packs, actually {len(self.equipment_pack_armor)}"
+        else:
+            assert len(self.equipment_pack_weapons) == 25,\
+                        f"Expected 25 weapon packs, actually {len(self.equipment_pack_weapons)}"
+            assert len(self.equipment_pack_armor) == 25,\
+                        f"Expected 25 armor packs, actually {len(self.equipment_pack_armor)}"
 
     def create_regions(self) -> None:
         regions.create_and_connect_regions(self)
@@ -875,6 +738,25 @@ class MHRiseWorld(World):
                     for q in self.quest_pool
                     if q["quest_no"] in key_quest_to_urgent and q["enemy_level"] == EnemyLv.Master
                 }
+
+            # Dictionaries mapping the number of 'Progressive Equipment Pack' items recieved to the contents
+            # of the corresponding pack. Unlike Lua arrays, these dicts use string keys and start from 0
+            # The items corresponding to item pack "0" are the starting equipment items
+            # equipment_pack_weapons contains weapon ids, equipment_pack_armor contains armor ids,
+            # and equipment_pack_other contains item ids. Currently, there are only decoration material
+            # items in equipment_pack_other
+            slot_data["equipment_pack_weapons"] = {
+                f"{i}": self.equipment_pack_weapons[i]
+                for i in range(len(self.equipment_pack_weapons))
+            }
+            slot_data["equipment_pack_armor"] = {
+                f"{i}": self.equipment_pack_armor[i]
+                for i in range(len(self.equipment_pack_armor))
+            }
+            slot_data["equipment_pack_other"] = {
+                f"{i}": self.equipment_pack_other[i]
+                for i in range(len(self.equipment_pack_other))
+            }
             
             slot_data["goal_quest"] = self.goal_quest["quest_no"]
             slot_data["starting_quest"] = self.starting_quest["quest_no"]
@@ -969,3 +851,138 @@ class MHRiseWorld(World):
             return "start"
         else:
             return "goal"
+
+    def _generate_equipment_pack_for_tier(self, rare: int, weapon_types: set[WeaponType]):
+            # Define a filter function that gathers all valid armor of a rarity
+            # and returns a dict with 5 entries, one for each armor slot
+            def _filter_armor(rarity):
+                # filter by rarity
+                armors = [a for a in ARMOR_DATA if a["rarity"] == rarity]
+
+                # filter by sex requirements
+                if self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_female_only:
+                    armors = filter(lambda a: a["sex_type"] == SexType.Both
+                                     or a["sex_type"] == SexType.FemaleOnly, armors)
+                elif self.options.genderlocked_armor_sets.value == GenderlockedArmorSets.option_male_only:
+                    armors = filter(lambda a: a["sex_type"] == SexType.Both
+                                     or a["sex_type"] == SexType.MaleOnly, armors)
+                else:
+                    armors = filter(lambda a: a["sex_type"] == SexType.Both, armors)
+
+                # Split by armor slot and return
+                output = {}
+                for slot in list(ArmorSlot):
+                    slot_armors = [a for a in armors if a["armor_slot"] == slot]
+                    output[slot] = slot_armors
+                
+                return output
+
+            # define a filter function that gathers all valid weapons of a rarity
+            # and returns a dict with an entry for each weapon type
+            def _filter_weapons(rarity):
+                # filter by rarity
+                weapons = [w for w in WEAPON_DATA if w["rarity"] == rarity]
+
+                # split by available weapon types and return
+                output = {}
+                for wt in weapon_types:
+                    slot_weapons = [w for w in weapons if w["weapon_type"] == wt]
+                    output[wt] = slot_weapons
+                return output
+
+            # define a function that returns a list of decoration material ids for
+            # a given rarity. The client will add 5 of each material for each pack.
+            def _get_decos(rarity):
+                if rarity < Rarity.Ra4: # no decos in low rank
+                    return []
+                if rarity < Rarity.Ra6: # aquaglow starts in 4*
+                    return [DECORATION_JEWELS["Aquaglow Jewel"]]
+                if rarity < Rarity.Ra7: # Bloodrun starts in 6*
+                    return [DECORATION_JEWELS["Aquaglow Jewel"], DECORATION_JEWELS["Bloodrun Jewel"]]
+                if rarity < Rarity.Ra9: # Lazurite starts with 7*
+                    return [DECORATION_JEWELS["Aquaglow Jewel"], DECORATION_JEWELS["Bloodrun Jewel"],
+                            DECORATION_JEWELS["Lazurite Jewel"]]
+                else: # Soverign starts in MR 5*, Anomaly is postgame only
+                    return [DECORATION_JEWELS["Aquaglow Jewel"], DECORATION_JEWELS["Bloodrun Jewel"],
+                            DECORATION_JEWELS["Lazurite Jewel"], DECORATION_JEWELS["Sovereign Jewel"]]
+
+            # Gather candidate weapons and armor
+            available_armor = _filter_armor(rare)
+            available_weapons = _filter_weapons(rare)
+            pack_weapons = []
+            pack_armor = []
+
+            # Generate a starting equip set of Ra1 gear
+            # This special set includes 3 of each weapon type and 3 armor sets
+            # Due to limited variety, it doesn't care about repeated weapon elements
+            if rare == Rarity.Ra1:
+                for wt in weapon_types:
+                    pack_weapons += [w["weapon_id"] for w in self.random.sample(available_weapons[wt], 3)]
+
+                for slot in ArmorSlot:
+                    pack_armor += [a["armor_id"] for a in self.random.sample(available_armor[slot], 3)]
+
+                self.equipment_pack_weapons.append(pack_weapons)
+                self.equipment_pack_armor.append(pack_armor)
+                self.equipment_pack_other.append(_get_decos(rare))
+
+            # Handle all other gear rarities
+            else:
+                # Select weapon elements
+                # Low/High rank gear gets 6 elements, while MR gear gets all 10 elements + 2 repeats
+                if rare < Rarity.Ra8:
+                    available_elements = self.random.sample(list(ElementType), 6)
+                else:
+                    available_elements = list(ElementType) + self.random.sample(list(ElementType), 2)
+
+                # For each relevant weapon type, select one weapon of each target element
+                for wt in weapon_types:
+                    selected_weapons = []
+                    for elem in available_elements:
+                        weapons_with_elem = [w["weapon_id"] for w in available_weapons[wt] if w["element_type"] == elem]
+
+                        # Fallback that handles cases where a weapon element doesn't exist in a rarity
+                        # In these cases, pick a random weapon of any element
+                        # This can, in rare cases, result in a duplicate.
+                        # I think that's funny, so it stays for now
+                        if not weapons_with_elem:
+                            selected_weapons.append(self.random.choice([w["weapon_id"] for w in available_weapons[wt]]))
+                        else:
+                            selected_weapons.append(self.random.choice(weapons_with_elem))
+
+                    # Split the weapons into packs, MR weapons into 4 packs and LR/HR into 2 packs
+                    if rare < Rarity.Ra8:
+                        pack_weapons += [selected_weapons[:3], selected_weapons[3:]]
+                    else:
+                        pack_weapons += [selected_weapons[:3], selected_weapons[3:6], selected_weapons[6:9], selected_weapons[9:]]
+
+                # For each armor slot, choose 3 armor pieces for each pack
+                for slot in ArmorSlot:
+                    selected_armor = [a["armor_id"] for a in self.random.sample(available_armor[slot], 12)]
+                    if rare < Rarity.Ra8:
+                        pack_armor += [selected_armor[:3], selected_armor[3:]]
+                    else:
+                        pack_armor += [selected_armor[:3], selected_armor[3:6], selected_armor[6:9], selected_armor[9:]]
+
+                # Split pack_weapons and pack_armor by pack, then add the items to the pack lists
+                # The functions above don't group their output by pack, but they do follow a repeating
+                # pattern, so we can gather a single pack's weapons/armor by getting every other item (LR/HR) 
+                # or every 4th item (MR)
+                if rare < Rarity.Ra8:
+                    pack_count = 2
+                else:
+                    pack_count = 4
+
+                for i in range(pack_count):
+                    grouped_weapons = []
+                    for weapons in [pack_weapons[n] for n in range(i, len(pack_weapons), pack_count)]:
+                        grouped_weapons += weapons
+
+                    grouped_armor = []
+                    for armors in [pack_armor[n] for n in range(i, len(pack_armor), pack_count)]:
+                        grouped_armor += armors
+                    
+                    # Add each pack's gear to the overall list of gear
+                    self.equipment_pack_weapons.append(grouped_weapons)
+                    self.equipment_pack_armor.append(grouped_armor)
+                    self.equipment_pack_other.append(_get_decos(rare))
