@@ -487,7 +487,7 @@ class MHRiseWorld(World):
                     # rather than crash.
                     continue
                 
-                # Prevent Risen Teo or B.O. Bishaten from spawning outside of MR
+                # Prevent Risen Teo, Risen Kush, or B.O. Bishaten from spawning outside of MR
                 if quest["enemy_level"] != EnemyLv.Master:
                     for m in MASTER_RANK_ONLY_EMS:
                         if m in candidates:

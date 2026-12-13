@@ -98,5 +98,6 @@ HARD_MONSTERS: frozenset[str] = frozenset(
 
 MASTER_RANK_ONLY_EMS: list[int] = [
     346, # Blood Orange Bishaten
-    2075 # Risen Teostra
+    2075, # Risen Teostra
+    2072, # Risen Kushala
 ]
