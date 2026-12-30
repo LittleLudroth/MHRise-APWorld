@@ -55,6 +55,11 @@ Lookups.enabled = false                 -- Indicates if weapon checks are enable
 Lookups.weapon_type_to_item_name = {}   -- weapon_type (int) -> license item name
 Lookups.starting_weapon = nil           -- Starter weapon name, for display on connect
 
+-- Equipment Pack Data
+Lookups.equipment_pack_weapons = {}     -- "gear pack number" -> {"weapon id":True}
+Lookups.equipment_pack_armor = {}       -- Array of arrays with armor for each gear pack
+Lookups.equipment_pack_other = {}       -- Array of arrays with other items for each gear pack
+
 -- Deathlink flag
 -- Used to determine whether or not the client should initially send or react to deathlinks
 Lookups.death_link = false -- bool
@@ -84,11 +89,15 @@ function Lookups.Reset()
     Lookups.goal_quest = nil
     Lookups.starting_quest = nil
     Lookups.death_link = false
+    Lookups.equipment_pack_armor = {}
+    Lookups.equipment_pack_weapons = {}
+    Lookups.equipment_pack_other = {}
     -- Reset Weapons too. Weapon status is kept here to allow Lookups to be 
     -- the root inport for the client. Previous structure had circular dep.
     Lookups.weapons_enabled = false
     Lookups.weapon_type_to_item_name = {}
     Lookups.starting_weapon = nil
+
 end
 
 -- Called from the on_slot_connected callback. slot_data shape depends
@@ -126,6 +135,9 @@ end
 --   include_weapons:            bool
 --   weapon_type_to_item_name:   {[weapon_type]: item_name}  (when enabled)
 --   starting_weapon:            string                        (when enabled)
+--   equipment_pack_weapons      {"pack number": {"weapon ids"}}
+--   equipment_pack_armor        {"pack number": {"armor ids"}}
+--   equipment_pack_other        {"pack number": {"item ids"}}
 function Lookups.Load(slot_data)
     Lookups.Reset()
     if type(slot_data) ~= "table" then
@@ -231,6 +243,48 @@ function Lookups.Load(slot_data)
                 local qn = type(v) == "number" and v or tonumber(v)
                 if qn ~= nil then
                         Lookups.key_to_urgent[tostring(k)] = qn
+                end
+            end
+        end
+        local equip_pack_weapons = slot_data.equipment_pack_weapons
+        if type(equip_pack_weapons) == "table" then
+            for k, v in pairs(equip_pack_weapons) do
+                if k ~= nil and type(v) == "table" then
+                    local ids = {} -- Make sure that id table correctly converts to lua
+                    for id, _ in pairs(v) do
+                        if type(id) == "string" then
+                            ids[id] = 1
+                        end
+                    end
+                    Lookups.equipment_pack_weapons[k] = ids
+                end
+            end
+        end
+        local equip_pack_armor = slot_data.equipment_pack_armor
+        if type(equip_pack_armor) == "table" then
+            for k, v in pairs(equip_pack_armor) do
+                if k ~= nil and type(v) == "table" then
+                    local ids = {} -- Make sure that id table correctly converts to lua
+                    for id, _ in pairs(v) do
+                        if type(id) == "string" then
+                            ids[id] = 1
+                        end
+                    end
+                    Lookups.equipment_pack_armor[k] = ids
+                end
+            end
+        end
+        local equip_pack_other = slot_data.equipment_pack_other
+        if type(equip_pack_other) == "table" then
+            for k, v in pairs(equip_pack_other) do
+                if k ~= nil and type(v) == "table" then
+                    local ids = {} -- Make sure that id table correctly converts to lua
+                    for id, _ in pairs(v) do
+                        if type(id) == "string" then
+                            ids[id] = 1
+                        end
+                    end
+                    Lookups.equipment_pack_other[k] = ids
                 end
             end
         end

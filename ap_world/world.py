@@ -746,19 +746,18 @@ class MHRiseWorld(World):
             # Dictionaries mapping the number of 'Progressive Equipment Pack' items recieved to the contents
             # of the corresponding pack. Unlike Lua arrays, these dicts use string keys and start from 0
             # The items corresponding to item pack "0" are the starting equipment items
-            # equipment_pack_weapons contains weapon ids, equipment_pack_armor contains armor ids,
-            # and equipment_pack_other contains item ids. Currently, there are only decoration material
-            # items in equipment_pack_other
+            # Each number corresponds to a table of item ids in string form, which can be walked through with pairs
+            # Currently, there are only decoration material items in equipment_pack_other
             slot_data["equipment_pack_weapons"] = {
-                f"{i}": self.equipment_pack_weapons[i]
+                f"{i}": {f"{w}":True for w in self.equipment_pack_weapons[i]}
                 for i in range(len(self.equipment_pack_weapons))
             }
             slot_data["equipment_pack_armor"] = {
-                f"{i}": self.equipment_pack_armor[i]
+                f"{i}": {f"{a}":True for a in self.equipment_pack_armor[i]}
                 for i in range(len(self.equipment_pack_armor))
             }
             slot_data["equipment_pack_other"] = {
-                f"{i}": self.equipment_pack_other[i]
+                f"{i}": {f"{o}":True for o in self.equipment_pack_other[i]}
                 for i in range(len(self.equipment_pack_other))
             }
             

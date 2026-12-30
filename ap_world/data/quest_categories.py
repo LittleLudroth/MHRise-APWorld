@@ -74,7 +74,7 @@ URGENT_QUEST_DATA: dict[int, dict[str, Any]] = {
                        10310,10311,10312,10313,10314],
            "previous_urgents":[],
            "unlocked_quests":[10404,10405,10406,10407,10408,10409,
-                              10410,10411,10413,10414,10416,10417,10419,]
+                              10410,10411,10413,10416,10417,10419,]
             },
     # The Restless Swamp (Jyuratodus)
     10503:{"key_count":5,
@@ -225,7 +225,7 @@ BANNED_QUESTS = frozenset(_SUPPORT_SURVEY_QUEST_NOS + _FOLLOWER_QUEST_QUEST_NOS 
 OPTIONAL_QUESTS = frozenset((# Village Optionals
                              311,403,411,
                              # HR Optionals
-                             10110,10211,10214,10315,10410,10413,10414,10416,10417,
+                             10110,10211,10214,10315,10410,10413,10416,10417,
                              10419,10511,10512,10513,10515,10518,10612,10613,
                              10615,10616,10714,10715,10716,10717,10718,10719,10721,
                              # MR optionals

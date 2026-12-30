@@ -12,6 +12,16 @@ local Items = {}
 -- "Rathian License"; values are always true.
 Items.held = {}
 
+-- Number of equipment packs received and resolved
+Items.next_gear_pack = 0
+
+-- Number of equipment packs received but not yet resolved
+Items.unresolved_gear = 0
+
+-- TODO: If hooks are needed, add a variable to flip
+-- It should not be added to script reset function
+
+
 Items.has_victory = false
 
 Items.reached_medium = false
@@ -22,6 +32,7 @@ Items.reached_goal = false
 local PlayerManager = nil
 local QuestManager = nil
 local CreatureManager = nil
+local DataManager = nil
 
 -- A list of spawned birds that need to be deleted at quest's end
 local spawned_birds = {}
@@ -55,6 +66,8 @@ Items.pending_ids = {}
 
 function Items.Reset()
     Items.held = {}
+    Items.next_gear_pack = 0
+    Items.unresolved_gear = 0
     Items.has_victory = false
     Items.reached_medium = false
     Items.reached_hard = false
@@ -64,6 +77,7 @@ function Items.Reset()
     PlayerManager = nil
     QuestManager = nil
     CreatureManager = nil
+    DataManager = nil
     last_applied = ""
 end
 
@@ -110,31 +124,41 @@ local function apply_resolved(ap_client, name, index)
         return true
     end
 
-    -- Resolve one-time filler or trap items if they are new
+    -- If the item id is lower than the current, the item is a repeat. Skip it
+    if index < Items.last_index then
+        return false
+    end
+
+    -- Resolve one-time filler or trap items
     if Lookups.filler_names[name] ~= nil then
-        if index > Items.last_index then
-            if name == "Full Heal" then
-                Items.TriggerHeal()
-            elseif name == "Free Birds" then
-                Items.TriggerBirds()
-            elseif name == "Random Buff" then
-                Items.TriggerBuff()
-            elseif name == "Dull Trap" then
-                Items.TriggerDullTrap()
-            elseif name == "Status Trap" then
-                Items.TriggerStatusTrap()
-            elseif name == "Debuff Trap" then
-                Items.TriggerDebuffTrap()
-            end
+        if name == "Full Heal" then
+            Items.TriggerHeal()
+        elseif name == "Free Birds" then
+            Items.TriggerBirds()
+        elseif name == "Random Buff" then
+            Items.TriggerBuff()
+        elseif name == "Dull Trap" then
+            Items.TriggerDullTrap()
+        elseif name == "Status Trap" then
+            Items.TriggerStatusTrap()
+        elseif name == "Debuff Trap" then
+            Items.TriggerDebuffTrap()
+        end
         Items.last_index = index
         return true
-        end
+    -- Resolve equipment packs
+    elseif name == "Progressive Equipment Pack" then
+        Items.Grant_Equipment()
+        Items.last_index = index
+        return true
     else
         if Items.held[name] == nil then
             -- If item isn't a single use, it goes in held
             Items.held[name] = true
+            Items.last_index = index
             return true
         else
+            Items.last_index = index
             return false
         end
     end
@@ -205,6 +229,8 @@ function Items.Receive(items, ap_client, silent)
     if not PlayerManager then PlayerManager = sdk.get_managed_singleton("snow.player.PlayerManager") end
     if not QuestManager then QuestManager = sdk.get_managed_singleton("snow.QuestManager") end
     if not CreatureManager then CreatureManager = sdk.get_managed_singleton("snow.envCreature.EnvironmentCreatureManager") end
+    if not DataManager then DataManager = sdk.get_managed_singleton("snow.data.DataManager") end
+
 
     -- Check for a saved index value for this seed if we currently don't have one
     if Items.last_index == 0 then
@@ -213,11 +239,14 @@ function Items.Receive(items, ap_client, silent)
         local status, error = pcall(function() save_data = json.load_file(filename) end)
         if status and save_data ~= nil and save_data["last_index"] ~= nil then
             Items.last_index = tonumber(save_data["last_index"])
+            Items.held = save_data["held"]
+            Items.next_gear_pack = tonumber(save_data["next_gear_pack"])
+            Items.unresolved_gear = tonumber(save_data["unresolved_gear"])
         elseif not status then
             log.info("[Quests] Save file load failed, error: " .. error)
         end
     end
-    
+
     -- Retry any leftover ids before processing the new batch — a fresh
     -- batch can mean the data package just synced.
     Items.ResolvePending(ap_client, silent)
@@ -251,10 +280,14 @@ function Items.Receive(items, ap_client, silent)
             "[Items] %d item(s) deferred pending data package sync", deferred))
     end
 
-    -- Update the current save file with the latest index seen
+    -- Update the current save file with latest data
     local filename = "APSAVE_" .. ap_client:get_seed() .. "_" .. ap_client:get_slot() .. ".json"
     local save_data = {}
     save_data["last_index"] = Items.last_index
+    save_data["held"] = Items.held
+    save_data["next_gear_pack"] = Items.next_gear_pack
+    save_data["unresolved_gear"] = Items.unresolved_gear
+
     json.dump_file(filename, save_data)
 
     -- Check huntathon tier logic if needed
@@ -295,6 +328,16 @@ function Items.Receive(items, ap_client, silent)
     end
     return count
 end
+
+-- This function handles determining what equipment pack is being recieved and placing that gear into the equipment box
+function Items.Grant_Equipment()
+    -- Check if the equipment box is available
+
+end
+
+-- TODO: If the discord doesn't grant me a way to check if a save is loaded, create hooks
+-- for EquipBox functions initializeAfterLoad and loadDefaultData
+
 
 -- These functions implement the effects of the various filler items and traps in the mod
 -- They are instant effects and should only trigger once per filler item
