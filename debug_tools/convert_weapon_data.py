@@ -47,22 +47,22 @@ RARE_TYPE_MEMBERS: dict[str, int] = {
     "Ra10":9,
 }
 
-# snow.player.PlayerWeaponType
+# snow.data.weapon.WeaponTypes
 WEAPON_TYPE_MEMBERS: dict[str,int] = {
     "GreatSword":0,
-    "SlashAxe":1,
-    "LongSword":2,
-    "LightBowgun":3,
-    "HeavyBowgun":4,
-    "Hammer":5,
-    "GunLance":6,
-    "Lance":7,
-    "ShortSword":8,
-    "DualBlades":9,
-    "Horn":10,
-    "ChargeAxe":11,
-    "InsectGlaive":12,
-    "Bow":13,
+    "Hammer":1,
+    "Lance":2,
+    "ShortSword":3,
+    "LightBowgun":4,
+    "HeavyBowgun":5,
+    "DualBlades":6,
+    "LongSword":7,
+    "Horn":8,
+    "GunLance":9,
+    "Bow":10,
+    "SlashAxe":11,
+    "ChargeAxe":12,
+    "InsectGlaive":13,
     "Kinsect":14,
 }
 

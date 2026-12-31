@@ -680,10 +680,13 @@ def _create_items_questrando(world: MHRiseWorld) -> None:
     # The number of packs depends on which questrando pool was 
     # selected by the player.
     # Village has 5 gear packs (2 Ra2, 2 Ra3, 1 spare)
-
     for _ in range(5):
         item = create_item_with_correct_classification(world, EQUIPMENT_PACK_NAME)
         itempool.append(item)
+
+    # Precollect a progressive equipment pack to give the player starting gear
+    item = create_item_with_correct_classification(world, EQUIPMENT_PACK_NAME)
+    precollected.append(item)
 
 
     # Spare slots = unfilled (excludes the Victory-locked goal slot)
@@ -805,6 +808,10 @@ def _create_items_questrando_hub(world: MHRiseWorld) -> None:
         for _ in range(27):
             item = create_item_with_correct_classification(world, EQUIPMENT_PACK_NAME)
             itempool.append(item)
+
+    # Precollect a progressive equipment pack to give the player starting gear
+    item = create_item_with_correct_classification(world, EQUIPMENT_PACK_NAME)
+    precollected.append(item)
 
     # Spare slots = unfilled (excludes the Victory-locked goal slot)
     # minus the unlock items we just placed. Reserve ≥1 for Poogie so

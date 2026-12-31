@@ -119,14 +119,34 @@ AP_REF.on_slot_connected = function(slot_data)
                 n_swaps, starter_name, goal_name)
         end
         send_chat(banner)
+
+        -- Install questrando only hooks
         Quests.InstallInitDictHook()
+        Items.InstallDecorationUnlockHook()
+
+        -- For questrando, discount all decorations in the smithy to only cost 1 deco gem
+        -- Start by accessing the decoration crafting cost data
+        local data_id_manager = sdk.get_managed_singleton("snow.data.ContentsIdDataManager")
+        local deco_data_manager = data_id_manager:get_field("_PlDecorationsIdDataModule")
+        local deco_craft_data = deco_data_manager:get_field("_ProductUserData")
+        local deco_data_array = deco_craft_data:get_field("_Param")
+
+        -- For each decoration, remove non-gem materials and reduce gem requirement to 1
+        for i = 0, deco_data_array:get_Count() - 1 do
+            local deco = deco_data_array:get_Item(i)
+            local item_ids = deco:get_field("_ItemIdList")
+            local item_counts = deco:get_field("_ItemNumList")
+            for j = 1, item_ids:get_Count() - 1 do item_ids:set_Item(j, 67108864) end -- set other materials to none
+            for j = 1, item_counts:get_Count() - 1 do item_counts:set_Item(j, 0) end -- set other material count to 0
+            item_counts:set_Item(0, 1) -- set number of required gems to 1
+        end
     elseif Weapons.enabled and Weapons.starting_weapon then
-        send_chat(string.format("[AP] Connected. Starter: %s. Goal: %s. Weapon: %s.",
+        send_chat(string.format("[AP] Hunt-A-Thon mode. Starter: %s. Goal: %s. Weapon: %s.",
             tostring(Lookups.starting_monster),
             tostring(Lookups.goal_monster),
             tostring(Weapons.starting_weapon)))
     else
-        send_chat(string.format("[AP] Connected. Starter: %s. Goal: %s.",
+        send_chat(string.format("[AP] Hunt-A-Thon mode. Starter: %s. Goal: %s.",
             tostring(Lookups.starting_monster), tostring(Lookups.goal_monster)))
     end
     Quests.InstallCompletionHook()
@@ -238,8 +258,11 @@ AP_REF.on_bounced = function(msg)
     end
 end
 
+-- Install various hooks
 Monsters.InstallHook()
 Deathlink.InstallHook()
+Items.InstallEquipBoxDefaultHook()
+Items.InstallEquipBoxLoadHook()
 
 re.on_frame(function()
     Tracker.Draw()

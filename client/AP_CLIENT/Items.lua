@@ -18,9 +18,16 @@ Items.next_gear_pack = 0
 -- Number of equipment packs received but not yet resolved
 Items.unresolved_gear = 0
 
--- TODO: If hooks are needed, add a variable to flip
+-- Whether or not an equipment box is loaded
 -- It should not be added to script reset function
+Items.save_loaded = false
 
+-- Whether or not the hooks for equipbox load are installed
+Items.equip_box_default_hook_installed = false
+Items.equip_box_load_hook_installed = false
+
+-- Whether or not the hook for decoration unlocks is installed
+Items.unlock_deco_hook_installed = false
 
 Items.has_victory = false
 
@@ -62,7 +69,7 @@ local Lookups = require("AP_CLIENT/Lookups")
 -- Items.held and the tracker's Available section is empty. We stash
 -- the raw ids here and re-resolve on on_data_package_changed and at
 -- the start of every subsequent Items.Receive call.
-Items.pending_ids = {}
+Items.pending_items = {}
 
 function Items.Reset()
     Items.held = {}
@@ -73,7 +80,7 @@ function Items.Reset()
     Items.reached_hard = false
     Items.reached_goal = false
     Items.last_index = 0
-    Items.pending_ids = {}
+    Items.pending_items = {}
     PlayerManager = nil
     QuestManager = nil
     CreatureManager = nil
@@ -117,7 +124,7 @@ end
 
 -- Apply a successfully-resolved name to the held set. Returns true if
 -- this was new state (i.e. worth a chat notification).
-local function apply_resolved(ap_client, name, index)
+local function apply_resolved(name, index, delayed)
     if name == "Victory" then
         if Items.has_victory then return false end
         Items.has_victory = true
@@ -125,7 +132,7 @@ local function apply_resolved(ap_client, name, index)
     end
 
     -- If the item id is lower than the current, the item is a repeat. Skip it
-    if index < Items.last_index then
+    if index < Items.last_index and not delayed then
         return false
     end
 
@@ -144,43 +151,25 @@ local function apply_resolved(ap_client, name, index)
         elseif name == "Debuff Trap" then
             Items.TriggerDebuffTrap()
         end
-        Items.last_index = index
+        -- Ensure that delayed items don't incorrectly lower last_index
+        Items.last_index = delayed == false and index or math.max(Items.last_index, index)
         return true
     -- Resolve equipment packs
     elseif name == "Progressive Equipment Pack" then
-        Items.Grant_Equipment()
-        Items.last_index = index
+        Items.GrantEquipment()
+        Items.last_index = delayed == false and index or math.max(Items.last_index, index)
         return true
     else
         if Items.held[name] == nil then
             -- If item isn't a single use, it goes in held
             Items.held[name] = true
-            Items.last_index = index
+            Items.last_index = delayed == false and index or math.max(Items.last_index, index)
             return true
         else
-            Items.last_index = index
+            Items.last_index = delayed == false and index or math.max(Items.last_index, index)
             return false
         end
     end
-end
-
--- A simplified version of apply_resolved that is used for items that arrived prior to
--- the name table being resolved. Since we don't have access to item index, it will not actually
--- do anything with filler or trap items to ensure they aren't repeated
-local function apply_resolved_delayed(name)
-    if name == "Victory" then
-        if Items.has_victory then return false end
-        Items.has_victory = true
-        return true
-    end
-
-    -- check if the item is a filler or trap
-    -- Back compat: will always pass if filler_names is empty
-    if Lookups.filler_names[name] ~= nil then return false end
-
-    if Items.held[name] then return false end
-    Items.held[name] = true
-    return true
 end
 
 -- Retry name resolution for any ids that came in before APClientPP's
@@ -191,21 +180,23 @@ end
 -- cache). Returns the number of newly-resolved items.
 function Items.ResolvePending(ap_client, silent)
     if not ap_client then return 0 end
-    if next(Items.pending_ids) == nil then return 0 end
+    if next(Items.pending_items) == nil then return 0 end
     local count = 0
     local still_pending = {}
-    for _, item_id in ipairs(Items.pending_ids) do
+    for _, item in ipairs(Items.pending_items) do
+        local item_id = extract_item_id(item)
+        local index = extract_item_id(item)
         local name = resolve_id_to_name(ap_client, item_id)
         if name then
-            if apply_resolved_delayed(name) then
+            if apply_resolved(name, index, true) then
                 if not silent then send_chat("[AP] Received: " .. name) end
                 count = count + 1
             end
         else
-            still_pending[#still_pending + 1] = item_id
+            still_pending[#still_pending + 1] = item
         end
     end
-    Items.pending_ids = still_pending
+    Items.pending_items = still_pending
     if count > 0 then
         log.info(string.format(
             "[Items] resolved %d previously-pending item(s); %d still pending",
@@ -234,17 +225,7 @@ function Items.Receive(items, ap_client, silent)
 
     -- Check for a saved index value for this seed if we currently don't have one
     if Items.last_index == 0 then
-        local filename = "APSAVE_" .. ap_client:get_seed() .. "_" .. ap_client:get_slot() .. ".json"
-        local save_data = nil
-        local status, error = pcall(function() save_data = json.load_file(filename) end)
-        if status and save_data ~= nil and save_data["last_index"] ~= nil then
-            Items.last_index = tonumber(save_data["last_index"])
-            Items.held = save_data["held"]
-            Items.next_gear_pack = tonumber(save_data["next_gear_pack"])
-            Items.unresolved_gear = tonumber(save_data["unresolved_gear"])
-        elseif not status then
-            log.info("[Quests] Save file load failed, error: " .. error)
-        end
+        Items.ReadSave(ap_client)
     end
 
     -- Retry any leftover ids before processing the new batch — a fresh
@@ -257,7 +238,7 @@ function Items.Receive(items, ap_client, silent)
         local index = extract_item_index(item)
         local name = resolve_id_to_name(ap_client, item_id)
         if name and index then
-            if apply_resolved(ap_client, name, index) then
+            if apply_resolved(name, index, false) then
                 if not silent then send_chat("[AP] Received: " .. name) end
                 if not silent and name == "Random Buff" and last_applied ~= "" then
                     send_chat("Applied buff: " .. last_applied) end
@@ -269,9 +250,9 @@ function Items.Receive(items, ap_client, silent)
                 count = count + 1
             end
         elseif item_id then
-            -- Data package not yet ready for this id. Stash it; we'll
+            -- Data package not yet ready for this id. Stash the item; we'll
             -- resolve in on_data_package_changed or on the next batch.
-            Items.pending_ids[#Items.pending_ids + 1] = item_id
+            Items.pending_items[#Items.pending_items + 1] = item
             deferred = deferred + 1
         end
     end
@@ -281,14 +262,7 @@ function Items.Receive(items, ap_client, silent)
     end
 
     -- Update the current save file with latest data
-    local filename = "APSAVE_" .. ap_client:get_seed() .. "_" .. ap_client:get_slot() .. ".json"
-    local save_data = {}
-    save_data["last_index"] = Items.last_index
-    save_data["held"] = Items.held
-    save_data["next_gear_pack"] = Items.next_gear_pack
-    save_data["unresolved_gear"] = Items.unresolved_gear
-
-    json.dump_file(filename, save_data)
+    Items.WriteSave(ap_client)
 
     -- Check huntathon tier logic if needed
     if Lookups.mode == "hunt_a_thon" then
@@ -329,15 +303,86 @@ function Items.Receive(items, ap_client, silent)
     return count
 end
 
--- This function handles determining what equipment pack is being recieved and placing that gear into the equipment box
-function Items.Grant_Equipment()
-    -- Check if the equipment box is available
-
+-- A function that tries to read existing save file data
+function Items.ReadSave(ap_client)
+    local filename = "APSAVE_" .. ap_client:get_seed() .. "_" .. ap_client:get_slot() .. ".json"
+    local save_data = nil
+    local status, error = pcall(function() save_data = json.load_file(filename) end)
+    if status and save_data ~= nil and save_data["last_index"] ~= nil then
+        Items.last_index = tonumber(save_data["last_index"])
+        Items.held = save_data["held"]
+        Items.next_gear_pack = tonumber(save_data["next_gear_pack"])
+        Items.unresolved_gear = tonumber(save_data["unresolved_gear"])
+    elseif not status then
+        log.info("[Quests] Save file load failed, error: " .. error)
+    end
 end
 
--- TODO: If the discord doesn't grant me a way to check if a save is loaded, create hooks
--- for EquipBox functions initializeAfterLoad and loadDefaultData
+-- A function that writes current state information into save file
+function Items.WriteSave(ap_client)
+    local filename = "APSAVE_" .. ap_client:get_seed() .. "_" .. ap_client:get_slot() .. ".json"
+    local save_data = {}
+    save_data["last_index"] = Items.last_index
+    save_data["held"] = Items.held
+    save_data["next_gear_pack"] = Items.next_gear_pack
+    save_data["unresolved_gear"] = Items.unresolved_gear
 
+    json.dump_file(filename, save_data)
+end
+-- A function that takes a numeric string, gets the corresponding gear ids
+-- from lookups, and places that gear into the equipment box
+local function place_equipment_pack(pack_number)
+    -- Get pack ids from lookups
+    local weapon_ids = Lookups.equipment_pack_weapons[pack_number]
+    local armor_ids = Lookups.equipment_pack_armor[pack_number]
+    local other_ids = Lookups.equipment_pack_other[pack_number]
+    if weapon_ids == nil or armor_ids == nil or other_ids == nil then
+        log.info("[Items] missing data detected for equipment pack no. %s. Placement aborted.")
+        return
+    end
+
+    -- Get the equipment and item boxes from DataManager
+    if DataManager == nil then DataManager = sdk.get_managed_singleton("snow.data.DataManager") end
+    local equip_box = DataManager:call("getEquipBox")
+    local item_box = DataManager:call("get_PlItemBox")
+
+    -- add each weapon to an open spot in the gear box
+    for id,_ in pairs(weapon_ids) do
+        local next_empty = equip_box:call("getEmptyWeaponArmorInventoryFirst")
+        equip_box:call("tryAddGameItem", id, next_empty, false)
+    end
+
+    -- add each armor to an open spot in the gear box
+    for id,_ in pairs(armor_ids) do
+        local next_empty = equip_box:call("getEmptyWeaponArmorInventoryFirst")
+        equip_box:call("tryAddGameItem(snow.data.DataDef.PlArmorId, snow.data.EquipmentInventoryData)",
+                id, next_empty)
+    end
+
+    -- add decorations materials to the item box
+    for id,_ in pairs(other_ids) do
+        item_box:call("tryAddGameItem(snow.data.ContentsIdSystem.ItemId, System.Int32)", id, 5)
+    end
+    log.info(string.format(
+        "[Items] equipment pack no. %s added to equipment box",
+        pack_number
+    ))
+end
+
+-- This function handles determining what equipment pack is being recieved and placing that gear into the equipment box
+function Items.GrantEquipment()
+    -- Check if the equipment box is available
+    if not Items.save_loaded then
+        Items.unresolved_gear = Items.unresolved_gear + 1
+        log.info(string.format(
+            "[Items] equipment pack received while no save is loaded. %n packs currently held"),
+            Items.unresolved_gear)
+        return
+    end
+
+    place_equipment_pack(tostring(Items.next_gear_pack))
+    Items.next_gear_pack = Items.next_gear_pack + 1
+end
 
 -- These functions implement the effects of the various filler items and traps in the mod
 -- They are instant effects and should only trigger once per filler item
@@ -613,6 +658,121 @@ function Items.TriggerDebuffTrap()
     else
         return false
     end
+end
+
+
+-- ---------------------------------------------------------------
+-- Hook install
+-- ---------------------------------------------------------------
+
+-- local function that handles hooking onto loadDefaultData
+local function install_defaultdata_hook()
+    local td = sdk.find_type_definition("snow.data.EquipBox")
+    if not td then return false, "EquipBox type not found" end
+
+    local method = td:get_method("loadDefaultData")
+    if not method then return false, "loadDefaultData not found" end
+
+    local ok, err = pcall(
+    function()
+        sdk.hook(method,
+            function (args) return sdk.PreHookResult.CALL_ORIGINAL end,
+            -- After defaultdata is called, swap load state
+            function (retval)
+                Items.save_loaded = not Items.save_loaded
+
+                -- If the save is now loaded, add any unresolved gear packs
+                if Items.save_loaded and Items.unresolved_gear > 0 then
+                    while Items.unresolved_gear > 0 do
+                        place_equipment_pack(tostring(Items.next_gear_pack))
+                        Items.next_gear_pack = Items.next_gear_pack + 1
+                        Items.unresolved_gear = Items.unresolved_gear - 1
+                    end
+                end
+                return retval
+            end
+        )
+    end)
+    if not ok then return false, tostring(err) end
+    return true
+end
+
+-- local function that handles hooking onto initializeAfterLoad
+local function install_initializedata_hook()
+    local td = sdk.find_type_definition("snow.data.EquipBox")
+    if not td then return false, "EquipBox type not found" end
+
+    local method = td:get_method("initializeAfterLoad")
+    if not method then return false, "initializeAfterLoad not found" end
+
+    local ok, err = pcall(
+    function()
+        sdk.hook(method,
+            function (args) return sdk.PreHookResult.CALL_ORIGINAL end,
+            -- After initializeAfterLoad is called, set load state to true
+            function (retval)
+                Items.save_loaded = true
+
+                -- add any unresolved gear packs
+                if Items.unresolved_gear > 0 then
+                    while Items.unresolved_gear > 0 do
+                        place_equipment_pack(tostring(Items.next_gear_pack))
+                        Items.next_gear_pack = Items.next_gear_pack + 1
+                        Items.unresolved_gear = Items.unresolved_gear - 1
+                    end
+                end
+                return retval
+            end
+        )
+    end)
+    if not ok then return false, tostring(err) end
+    return true
+end
+
+-- local function that handles hooking onto get_IsUnlocked
+local function install_isunlocked_hook()
+    local td = sdk.find_type_definition("snow.data.DecorationsProductUserData.Param")
+    if not td then return false, "DecorationsProductUserData.Param type not found" end
+
+    local method = td:get_method("get_IsUnlocked")
+    if not method then return false, "get_IsUnlocked not found" end
+
+    local ok, err = pcall(
+    function()
+        sdk.hook(method,
+            function(args) return sdk.PreHookResult.CALL_ORIGINAL end,
+            function(retval) return true end)
+    end)
+    if not ok then return false, tostring(err) end
+    return true
+end
+
+-- Hook onto snow.data.EquipBox functions loadDefaultData and initializeAfterLoad
+-- These will allow us to detect when a save file is loaded or unloaded
+function Items.InstallEquipBoxLoadHook()
+    if Items.equip_box_load_hook_installed then return end
+    local ok, err = install_initializedata_hook()
+    log.info("[Items] initializeAfterLoad hook: " ..
+        (ok and "ok" or ("fail — " .. tostring(err))))
+    Items.equip_box_load_hook_installed = ok
+end
+
+function Items.InstallEquipBoxDefaultHook()
+    if Items.equip_box_default_hook_installed then return end
+    local ok, err = install_defaultdata_hook()
+    log.info("[Items] loadDefaultData hook: " ..
+        (ok and "ok" or ("fail — " .. tostring(err))))
+    Items.equip_box_default_hook_installed = ok
+end
+
+-- Hook onto snow.data.DecorationsProductUserData.Param function get_IsUnlocked
+-- This hook overrides the game's decoration unlock conditions to always be true
+function Items.InstallDecorationUnlockHook()
+    if Items.unlock_deco_hook_installed then return end
+    local ok, err = install_isunlocked_hook()
+        log.info("[Items] get_IsUnlocked hook: " ..
+        (ok and "ok" or ("fail — " .. tostring(err))))
+    Items.unlock_deco_hook_installed = ok
 end
 
 return Items
